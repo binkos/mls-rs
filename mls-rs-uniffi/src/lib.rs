@@ -18,6 +18,7 @@
 //! [UniFFI]: https://mozilla.github.io/uniffi-rs/
 
 mod config;
+mod hybrid_crypto;
 
 use std::sync::Arc;
 
@@ -36,7 +37,8 @@ use mls_rs::mls_rules;
 use mls_rs::{CipherSuiteProvider, CryptoProvider};
 use mls_rs_core::identity;
 use mls_rs_core::identity::{BasicCredential, IdentityProvider};
-use mls_rs_crypto_cryptokit::CryptoKitProvider;
+pub use hybrid_crypto::{current_crypto_backend, set_crypto_backend, CryptoBackend};
+use hybrid_crypto::HybridCryptoProvider;
 
 uniffi::setup_scaffolding!();
 
@@ -244,7 +246,7 @@ impl Message {
         &self,
         cipher_suite: CipherSuite,
     ) -> Result<Option<Vec<u8>>, MlsRsError> {
-        let crypto_provider = CryptoKitProvider::default();
+        let crypto_provider = HybridCryptoProvider::from_selected_backend();
         let cipher_suite_provider = crypto_provider
             .cipher_suite_provider(cipher_suite.into())
             .ok_or(MlsError::UnsupportedCipherSuite(cipher_suite.into()))?;
@@ -378,7 +380,19 @@ impl TryFrom<mls_rs::CipherSuite> for CipherSuite {
 pub async fn generate_signature_keypair(
     cipher_suite: CipherSuite,
 ) -> Result<SignatureKeypair, MlsRsError> {
-    let crypto_provider = CryptoKitProvider::default();
+    generate_signature_keypair_with_provider(
+        HybridCryptoProvider::from_selected_backend(),
+        cipher_suite,
+    )
+    .await
+}
+
+#[cfg_attr(not(mls_build_async), maybe_async::must_be_sync)]
+#[cfg_attr(mls_build_async, maybe_async::must_be_async)]
+async fn generate_signature_keypair_with_provider(
+    crypto_provider: HybridCryptoProvider,
+    cipher_suite: CipherSuite,
+) -> Result<SignatureKeypair, MlsRsError> {
     let cipher_suite_provider = crypto_provider
         .cipher_suite_provider(cipher_suite.into())
         .ok_or(MlsError::UnsupportedCipherSuite(cipher_suite.into()))?;
@@ -411,10 +425,27 @@ impl Client {
         group_state_storage: config::ClientGroupStorage,
         key_package_storage: config::ClientKeyPackageStorage,
     ) -> Self {
+        Self::build_client_with_provider(
+            HybridCryptoProvider::from_selected_backend(),
+            id,
+            signature_keypair,
+            use_ratchet_tree_extension,
+            group_state_storage,
+            key_package_storage,
+        )
+    }
+
+    fn build_client_with_provider(
+        crypto_provider: HybridCryptoProvider,
+        id: Vec<u8>,
+        signature_keypair: SignatureKeypair,
+        use_ratchet_tree_extension: bool,
+        group_state_storage: config::ClientGroupStorage,
+        key_package_storage: config::ClientKeyPackageStorage,
+    ) -> Self {
         let cipher_suite = signature_keypair.cipher_suite;
         let public_key = signature_keypair.public_key;
         let secret_key = signature_keypair.secret_key;
-        let crypto_provider = CryptoKitProvider::default();
         let basic_credential = BasicCredential::new(id);
         let signing_identity =
             identity::SigningIdentity::new(basic_credential.into_credential(), public_key.into());
@@ -727,7 +758,7 @@ pub struct CommitBuilder {
 #[cfg_attr(mls_build_async, maybe_async::must_be_async)]
 #[uniffi::export]
 impl CommitBuilder {
-    pub fn add_member(&self, key_package: Arc<Message>) -> Result<(), Error> {
+    pub fn add_member(&self, key_package: Arc<Message>) -> Result<(), MlsRsError> {
         let message = arc_unwrap_or_clone(key_package).inner;
         self.actions
             .lock()
@@ -736,7 +767,7 @@ impl CommitBuilder {
         Ok(())
     }
 
-    pub fn remove_member(&self, signing_identity: Arc<SigningIdentity>) -> Result<(), Error> {
+    pub fn remove_member(&self, signing_identity: Arc<SigningIdentity>) -> Result<(), MlsRsError> {
         let identity = arc_unwrap_or_clone(signing_identity).inner;
         self.actions
             .lock()
@@ -745,7 +776,7 @@ impl CommitBuilder {
         Ok(())
     }
 
-    pub fn add_members(&self, key_packages: Vec<Arc<Message>>) -> Result<(), Error> {
+    pub fn add_members(&self, key_packages: Vec<Arc<Message>>) -> Result<(), MlsRsError> {
         let mut actions = self.actions.lock().unwrap();
         for key_package in key_packages {
             let message = arc_unwrap_or_clone(key_package).inner;
@@ -754,7 +785,7 @@ impl CommitBuilder {
         Ok(())
     }
 
-    pub fn remove_members(&self, signing_identities: Vec<Arc<SigningIdentity>>) -> Result<(), Error> {
+    pub fn remove_members(&self, signing_identities: Vec<Arc<SigningIdentity>>) -> Result<(), MlsRsError> {
         let mut actions = self.actions.lock().unwrap();
         for signing_identity in signing_identities {
             let identity = arc_unwrap_or_clone(signing_identity).inner;
@@ -763,7 +794,7 @@ impl CommitBuilder {
         Ok(())
     }
 
-    pub async fn build(&self) -> Result<CommitOutput, Error> {
+    pub async fn build(&self) -> Result<CommitOutput, MlsRsError> {
         let actions: Vec<PendingCommitAction> = {
             let mut guard = self.actions.lock().unwrap();
             std::mem::take(&mut *guard)
@@ -1198,6 +1229,202 @@ mod tests {
         Ok(())
     }
 
+    /// Build a client backed by an explicit crypto provider, bypassing
+    /// the process-wide backend selection so tests stay deterministic
+    /// when run in parallel.
+    #[cfg(not(mls_build_async))]
+    fn make_client_with_provider(
+        provider: HybridCryptoProvider,
+        id: &[u8],
+    ) -> Result<Client, MlsRsError> {
+        let keypair = generate_signature_keypair_with_provider(
+            provider.clone(),
+            CipherSuite::Curve25519Aes128,
+        )?;
+        let config = config::client_config_default();
+        Ok(Client::build_client_with_provider(
+            provider,
+            id.to_vec(),
+            keypair,
+            config.use_ratchet_tree_extension,
+            config.group_state_storage.into(),
+            config.key_package_storage.into(),
+        ))
+    }
+
+    /// One member on CryptoKit (iOS 17+ path) and one on RustCrypto
+    /// (iOS 16 path) must fully interoperate in the same group.
+    #[cfg(not(mls_build_async))]
+    fn cross_backend_scenario(
+        creator_provider: HybridCryptoProvider,
+        joiner_provider: HybridCryptoProvider,
+    ) -> Result<(), MlsRsError> {
+        let creator = make_client_with_provider(creator_provider, b"creator")?;
+        let joiner = make_client_with_provider(joiner_provider, b"joiner")?;
+
+        let creator_group = creator.create_group(None)?;
+        let joiner_key_package = joiner.generate_key_package_message()?;
+        let commit = creator_group.add_members(vec![Arc::new(joiner_key_package)])?;
+        creator_group.process_incoming_message(commit.commit_message)?;
+
+        let joiner_group = joiner
+            .join_group(None, &commit.welcome_message.unwrap())?
+            .group;
+
+        let message = creator_group.encrypt_application_message(b"hello, joiner")?;
+        let received_message = joiner_group.process_incoming_message(Arc::new(message))?;
+        let ReceivedMessage::ApplicationMessage { sender: _, data } = received_message else {
+            panic!("Wrong message type: {received_message:?}");
+        };
+        assert_eq!(data, b"hello, joiner");
+
+        let message = joiner_group.encrypt_application_message(b"hello, creator")?;
+        let received_message = creator_group.process_incoming_message(Arc::new(message))?;
+        let ReceivedMessage::ApplicationMessage { sender: _, data } = received_message else {
+            panic!("Wrong message type: {received_message:?}");
+        };
+        assert_eq!(data, b"hello, creator");
+
+        // An empty commit always performs a path update: the joiner
+        // derives fresh path secrets (kem_derive + HPKE encap) on its
+        // backend and the creator decaps them on the other backend.
+        let commit = joiner_group.commit()?;
+        joiner_group.process_incoming_message(commit.commit_message.clone())?;
+        creator_group.process_incoming_message(commit.commit_message)?;
+
+        // Messages in the new epoch prove the post-path-update key
+        // schedules match across backends.
+        let message = creator_group.encrypt_application_message(b"new epoch, joiner")?;
+        let received_message = joiner_group.process_incoming_message(Arc::new(message))?;
+        let ReceivedMessage::ApplicationMessage { sender: _, data } = received_message else {
+            panic!("Wrong message type: {received_message:?}");
+        };
+        assert_eq!(data, b"new epoch, joiner");
+
+        let message = joiner_group.encrypt_application_message(b"new epoch, creator")?;
+        let received_message = creator_group.process_incoming_message(Arc::new(message))?;
+        let ReceivedMessage::ApplicationMessage { sender: _, data } = received_message else {
+            panic!("Wrong message type: {received_message:?}");
+        };
+        assert_eq!(data, b"new epoch, creator");
+
+        Ok(())
+    }
+
+    /// Simulates an iOS 16 -> iOS 17 upgrade: group state written by
+    /// the RustCrypto backend is later loaded and used by CryptoKit on
+    /// the same device (same identity, same storage).
+    #[test]
+    #[cfg(not(mls_build_async))]
+    fn test_backend_switch_over_persisted_state() -> Result<(), MlsRsError> {
+        let creator_config = config::client_config_default();
+        let joiner_config = config::client_config_default();
+
+        let creator_keypair = generate_signature_keypair_with_provider(
+            HybridCryptoProvider::rustcrypto(),
+            CipherSuite::Curve25519Aes128,
+        )?;
+        let joiner_keypair = generate_signature_keypair_with_provider(
+            HybridCryptoProvider::rustcrypto(),
+            CipherSuite::Curve25519Aes128,
+        )?;
+
+        let make_client = |provider: HybridCryptoProvider,
+                           id: &[u8],
+                           keypair: SignatureKeypair,
+                           config: &ClientConfig| {
+            Client::build_client_with_provider(
+                provider,
+                id.to_vec(),
+                keypair,
+                config.use_ratchet_tree_extension,
+                config.group_state_storage.clone().into(),
+                config.key_package_storage.clone().into(),
+            )
+        };
+
+        // Both devices start on iOS 16 (RustCrypto).
+        let creator = make_client(
+            HybridCryptoProvider::rustcrypto(),
+            b"creator",
+            creator_keypair.clone(),
+            &creator_config,
+        );
+        let joiner = make_client(
+            HybridCryptoProvider::rustcrypto(),
+            b"joiner",
+            joiner_keypair.clone(),
+            &joiner_config,
+        );
+
+        let creator_group = creator.create_group(None)?;
+        let joiner_key_package = joiner.generate_key_package_message()?;
+        let commit = creator_group.add_members(vec![Arc::new(joiner_key_package)])?;
+        creator_group.process_incoming_message(commit.commit_message)?;
+        let joiner_group = joiner
+            .join_group(None, &commit.welcome_message.unwrap())?
+            .group;
+
+        creator_group.write_to_storage()?;
+        joiner_group.write_to_storage()?;
+        let group_id = creator_group.group_id();
+        drop(joiner_group);
+        drop(joiner);
+
+        // The joiner upgrades to iOS 17 (CryptoKit) keeping its
+        // identity and storage.
+        let joiner = make_client(
+            HybridCryptoProvider::cryptokit(),
+            b"joiner",
+            joiner_keypair,
+            &joiner_config,
+        );
+        let joiner_group = joiner.load_group(group_id)?;
+
+        // Epoch secrets written by RustCrypto must decrypt under
+        // CryptoKit.
+        let message = creator_group.encrypt_application_message(b"after upgrade")?;
+        let received_message = joiner_group.process_incoming_message(Arc::new(message))?;
+        let ReceivedMessage::ApplicationMessage { sender: _, data } = received_message else {
+            panic!("Wrong message type: {received_message:?}");
+        };
+        assert_eq!(data, b"after upgrade");
+
+        // Path-update commit: the creator (RustCrypto) encaps to the
+        // joiner's leaf key persisted in the RustCrypto era; the
+        // upgraded joiner (CryptoKit) must decap it.
+        let commit = creator_group.commit()?;
+        creator_group.process_incoming_message(commit.commit_message.clone())?;
+        joiner_group.process_incoming_message(commit.commit_message)?;
+
+        let message = joiner_group.encrypt_application_message(b"new epoch after upgrade")?;
+        let received_message = creator_group.process_incoming_message(Arc::new(message))?;
+        let ReceivedMessage::ApplicationMessage { sender: _, data } = received_message else {
+            panic!("Wrong message type: {received_message:?}");
+        };
+        assert_eq!(data, b"new epoch after upgrade");
+
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(not(mls_build_async))]
+    fn test_cross_backend_interop_cryptokit_creator() -> Result<(), MlsRsError> {
+        cross_backend_scenario(
+            HybridCryptoProvider::cryptokit(),
+            HybridCryptoProvider::rustcrypto(),
+        )
+    }
+
+    #[test]
+    #[cfg(not(mls_build_async))]
+    fn test_cross_backend_interop_rustcrypto_creator() -> Result<(), MlsRsError> {
+        cross_backend_scenario(
+            HybridCryptoProvider::rustcrypto(),
+            HybridCryptoProvider::cryptokit(),
+        )
+    }
+
     #[test]
     #[cfg(not(mls_build_async))]
     fn test_ratchet_tree_not_included() -> Result<(), MlsRsError> {
@@ -1236,7 +1463,7 @@ mod tests {
 
     #[test]
     #[cfg(not(mls_build_async))]
-    fn test_members_exposes_identifier_metadata() -> Result<(), Error> {
+    fn test_members_exposes_identifier_metadata() -> Result<(), MlsRsError> {
         let owner_keypair = generate_signature_keypair(CipherSuite::Curve25519Aes128)?;
         let owner = Client::new(
             b"v1:1:owner".to_vec(),

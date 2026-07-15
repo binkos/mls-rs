@@ -360,6 +360,41 @@ uint64_t uniffi_mls_rs_uniffi_fn_method_client_load_group(uint64_t ptr, RustBuff
 uint64_t uniffi_mls_rs_uniffi_fn_method_client_signing_identity(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_CLONE_COMMITBUILDER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_CLONE_COMMITBUILDER
+uint64_t uniffi_mls_rs_uniffi_fn_clone_commitbuilder(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FREE_COMMITBUILDER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FREE_COMMITBUILDER
+void uniffi_mls_rs_uniffi_fn_free_commitbuilder(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_ADD_MEMBER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_ADD_MEMBER
+void uniffi_mls_rs_uniffi_fn_method_commitbuilder_add_member(uint64_t ptr, uint64_t key_package, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_ADD_MEMBERS
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_ADD_MEMBERS
+void uniffi_mls_rs_uniffi_fn_method_commitbuilder_add_members(uint64_t ptr, RustBuffer key_packages, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_BUILD
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_BUILD
+RustBuffer uniffi_mls_rs_uniffi_fn_method_commitbuilder_build(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_REMOVE_MEMBER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_REMOVE_MEMBER
+void uniffi_mls_rs_uniffi_fn_method_commitbuilder_remove_member(uint64_t ptr, uint64_t signing_identity, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_REMOVE_MEMBERS
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_COMMITBUILDER_REMOVE_MEMBERS
+void uniffi_mls_rs_uniffi_fn_method_commitbuilder_remove_members(uint64_t ptr, RustBuffer signing_identities, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_CLONE_EXTENSION
 #define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_CLONE_EXTENSION
 uint64_t uniffi_mls_rs_uniffi_fn_clone_extension(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -395,9 +430,19 @@ void uniffi_mls_rs_uniffi_fn_free_group(uint64_t handle, RustCallStatus *_Nonnul
 RustBuffer uniffi_mls_rs_uniffi_fn_method_group_add_members(uint64_t ptr, RustBuffer key_packages, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_CLEAR_PENDING_COMMIT
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_CLEAR_PENDING_COMMIT
+void uniffi_mls_rs_uniffi_fn_method_group_clear_pending_commit(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_COMMIT
 #define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_COMMIT
 RustBuffer uniffi_mls_rs_uniffi_fn_method_group_commit(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_COMMIT_BUILDER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_COMMIT_BUILDER
+uint64_t uniffi_mls_rs_uniffi_fn_method_group_commit_builder(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_METHOD_GROUP_CURRENT_EPOCH
@@ -589,6 +634,17 @@ RustBuffer uniffi_mls_rs_uniffi_fn_func_message_to_bytes(uint64_t msg, RustCallS
 #define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FUNC_CLIENT_CONFIG_DEFAULT
 RustBuffer uniffi_mls_rs_uniffi_fn_func_client_config_default(RustCallStatus *_Nonnull out_status
     
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FUNC_CURRENT_CRYPTO_BACKEND
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FUNC_CURRENT_CRYPTO_BACKEND
+RustBuffer uniffi_mls_rs_uniffi_fn_func_current_crypto_backend(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FUNC_SET_CRYPTO_BACKEND
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_FN_FUNC_SET_CRYPTO_BACKEND
+void uniffi_mls_rs_uniffi_fn_func_set_crypto_backend(RustBuffer backend, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_MLS_RS_UNIFFI_RUSTBUFFER_ALLOC
@@ -875,6 +931,18 @@ uint16_t uniffi_mls_rs_uniffi_checksum_func_client_config_default(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_FUNC_CURRENT_CRYPTO_BACKEND
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_FUNC_CURRENT_CRYPTO_BACKEND
+uint16_t uniffi_mls_rs_uniffi_checksum_func_current_crypto_backend(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_FUNC_SET_CRYPTO_BACKEND
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_FUNC_SET_CRYPTO_BACKEND
+uint16_t uniffi_mls_rs_uniffi_checksum_func_set_crypto_backend(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_CLIENT_CREATE_GROUP
 #define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_CLIENT_CREATE_GROUP
 uint16_t uniffi_mls_rs_uniffi_checksum_method_client_create_group(void
@@ -905,15 +973,57 @@ uint16_t uniffi_mls_rs_uniffi_checksum_method_client_signing_identity(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_ADD_MEMBER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_ADD_MEMBER
+uint16_t uniffi_mls_rs_uniffi_checksum_method_commitbuilder_add_member(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_ADD_MEMBERS
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_ADD_MEMBERS
+uint16_t uniffi_mls_rs_uniffi_checksum_method_commitbuilder_add_members(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_BUILD
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_BUILD
+uint16_t uniffi_mls_rs_uniffi_checksum_method_commitbuilder_build(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_REMOVE_MEMBER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_REMOVE_MEMBER
+uint16_t uniffi_mls_rs_uniffi_checksum_method_commitbuilder_remove_member(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_REMOVE_MEMBERS
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_COMMITBUILDER_REMOVE_MEMBERS
+uint16_t uniffi_mls_rs_uniffi_checksum_method_commitbuilder_remove_members(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_ADD_MEMBERS
 #define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_ADD_MEMBERS
 uint16_t uniffi_mls_rs_uniffi_checksum_method_group_add_members(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_CLEAR_PENDING_COMMIT
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_CLEAR_PENDING_COMMIT
+uint16_t uniffi_mls_rs_uniffi_checksum_method_group_clear_pending_commit(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_COMMIT
 #define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_COMMIT
 uint16_t uniffi_mls_rs_uniffi_checksum_method_group_commit(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_COMMIT_BUILDER
+#define UNIFFI_FFIDEF_UNIFFI_MLS_RS_UNIFFI_CHECKSUM_METHOD_GROUP_COMMIT_BUILDER
+uint16_t uniffi_mls_rs_uniffi_checksum_method_group_commit_builder(void
     
 );
 #endif

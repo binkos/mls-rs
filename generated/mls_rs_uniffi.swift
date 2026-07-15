@@ -806,6 +806,162 @@ public func FfiConverterTypeClient_lower(_ value: Client) -> UInt64 {
 
 
 
+public protocol CommitBuilderProtocol: AnyObject, Sendable {
+    
+    func addMember(keyPackage: Message) throws 
+    
+    func addMembers(keyPackages: [Message]) throws 
+    
+    func build() throws  -> CommitOutput
+    
+    func removeMember(signingIdentity: SigningIdentity) throws 
+    
+    func removeMembers(signingIdentities: [SigningIdentity]) throws 
+    
+}
+open class CommitBuilder: CommitBuilderProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_mls_rs_uniffi_fn_clone_commitbuilder(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_mls_rs_uniffi_fn_free_commitbuilder(handle, $0) }
+    }
+
+    
+
+    
+open func addMember(keyPackage: Message)throws   {try rustCallWithError(FfiConverterTypeMlsRsError_lift) {
+    uniffi_mls_rs_uniffi_fn_method_commitbuilder_add_member(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeMessage_lower(keyPackage),$0
+    )
+}
+}
+    
+open func addMembers(keyPackages: [Message])throws   {try rustCallWithError(FfiConverterTypeMlsRsError_lift) {
+    uniffi_mls_rs_uniffi_fn_method_commitbuilder_add_members(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypeMessage.lower(keyPackages),$0
+    )
+}
+}
+    
+open func build()throws  -> CommitOutput  {
+    return try  FfiConverterTypeCommitOutput_lift(try rustCallWithError(FfiConverterTypeMlsRsError_lift) {
+    uniffi_mls_rs_uniffi_fn_method_commitbuilder_build(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func removeMember(signingIdentity: SigningIdentity)throws   {try rustCallWithError(FfiConverterTypeMlsRsError_lift) {
+    uniffi_mls_rs_uniffi_fn_method_commitbuilder_remove_member(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeSigningIdentity_lower(signingIdentity),$0
+    )
+}
+}
+    
+open func removeMembers(signingIdentities: [SigningIdentity])throws   {try rustCallWithError(FfiConverterTypeMlsRsError_lift) {
+    uniffi_mls_rs_uniffi_fn_method_commitbuilder_remove_members(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypeSigningIdentity.lower(signingIdentities),$0
+    )
+}
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCommitBuilder: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = CommitBuilder
+
+    public static func lift(_ handle: UInt64) throws -> CommitBuilder {
+        return CommitBuilder(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: CommitBuilder) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CommitBuilder {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: CommitBuilder, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCommitBuilder_lift(_ handle: UInt64) throws -> CommitBuilder {
+    return try FfiConverterTypeCommitBuilder.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCommitBuilder_lower(_ value: CommitBuilder) -> UInt64 {
+    return FfiConverterTypeCommitBuilder.lower(value)
+}
+
+
+
+
+
+
 /**
  * A [`mls_rs::Extension`] wrapper.
  */
@@ -1051,6 +1207,14 @@ public protocol GroupProtocol: AnyObject, Sendable {
     func addMembers(keyPackages: [Message]) throws  -> CommitOutput
     
     /**
+     * Clear the currently pending commit.
+     *
+     * This is useful when a commit was created but should be discarded
+     * without applying it.
+     */
+    func clearPendingCommit() 
+    
+    /**
      * Perform a commit of received proposals (or an empty commit).
      *
      * TODO: ensure `path_required` is always set in
@@ -1060,6 +1224,14 @@ public protocol GroupProtocol: AnyObject, Sendable {
      * [`mls_rs::Group::commit`] for details.
      */
     func commit() throws  -> CommitOutput
+    
+    /**
+     * Create a [`CommitBuilder`] for this group.
+     *
+     * The builder can be used to queue multiple operations (add and
+     * remove members) and commit them in a single commit.
+     */
+    func commitBuilder()  -> CommitBuilder
     
     /**
      * Returns the current epoch of the group.
@@ -1220,6 +1392,19 @@ open func addMembers(keyPackages: [Message])throws  -> CommitOutput  {
 }
     
     /**
+     * Clear the currently pending commit.
+     *
+     * This is useful when a commit was created but should be discarded
+     * without applying it.
+     */
+open func clearPendingCommit()  {try! rustCall() {
+    uniffi_mls_rs_uniffi_fn_method_group_clear_pending_commit(
+            self.uniffiCloneHandle(),$0
+    )
+}
+}
+    
+    /**
      * Perform a commit of received proposals (or an empty commit).
      *
      * TODO: ensure `path_required` is always set in
@@ -1231,6 +1416,20 @@ open func addMembers(keyPackages: [Message])throws  -> CommitOutput  {
 open func commit()throws  -> CommitOutput  {
     return try  FfiConverterTypeCommitOutput_lift(try rustCallWithError(FfiConverterTypeMlsRsError_lift) {
     uniffi_mls_rs_uniffi_fn_method_group_commit(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Create a [`CommitBuilder`] for this group.
+     *
+     * The builder can be used to queue multiple operations (add and
+     * remove members) and commit them in a single commit.
+     */
+open func commitBuilder() -> CommitBuilder  {
+    return try!  FfiConverterTypeCommitBuilder_lift(try! rustCall() {
+    uniffi_mls_rs_uniffi_fn_method_group_commit_builder(
             self.uniffiCloneHandle(),$0
     )
 })
@@ -3126,6 +3325,91 @@ public func FfiConverterTypeCommitEffect_lower(_ value: CommitEffect) -> RustBuf
 }
 
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The crypto backend used by all clients created afterwards.
+ *
+ * [`CryptoBackend::CryptoKit`] requires iOS 17.0+ / macOS 14.0+
+ * because of HPKE. On iOS 16 use [`CryptoBackend::RustCrypto`].
+ *
+ * The backends support slightly different cipher-suite sets (e.g.
+ * P521_AES256 is CryptoKit-only). The app-facing [`crate::CipherSuite`]
+ * enum only exposes `Curve25519Aes128`, which both backends support
+ * and produce interoperable wire output for.
+ */
+
+public enum CryptoBackend: Equatable, Hashable {
+    
+    /**
+     * Apple CryptoKit (hardware-backed, iOS 17.0+ / macOS 14.0+).
+     */
+    case cryptoKit
+    /**
+     * Pure-Rust provider (no OS version requirements; used by the
+     * Android build).
+     */
+    case rustCrypto
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CryptoBackend: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCryptoBackend: FfiConverterRustBuffer {
+    typealias SwiftType = CryptoBackend
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CryptoBackend {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .cryptoKit
+        
+        case 2: return .rustCrypto
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CryptoBackend, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .cryptoKit:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .rustCrypto:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCryptoBackend_lift(_ buf: RustBuffer) throws -> CryptoBackend {
+    return try FfiConverterTypeCryptoBackend.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCryptoBackend_lower(_ value: CryptoBackend) -> RustBuffer {
+    return FfiConverterTypeCryptoBackend.lower(value)
+}
+
+
 
 public enum MlsRsError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -3715,6 +3999,38 @@ public func clientConfigDefault() -> ClientConfig  {
     )
 })
 }
+/**
+ * Return the currently selected crypto backend.
+ */
+public func currentCryptoBackend() -> CryptoBackend  {
+    return try!  FfiConverterTypeCryptoBackend_lift(try! rustCall() {
+    uniffi_mls_rs_uniffi_fn_func_current_crypto_backend($0
+    )
+})
+}
+/**
+ * Select the crypto backend for all clients created afterwards.
+ *
+ * Call once at app startup, before creating any client or generating
+ * any keys:
+ *
+ * ```swift
+ * if #available(iOS 17.0, *) {
+ * setCryptoBackend(backend: .cryptoKit)
+ * } else {
+ * setCryptoBackend(backend: .rustCrypto)
+ * }
+ * ```
+ *
+ * Clients created before the call keep the backend that was selected
+ * at their creation time. The default is [`CryptoBackend::CryptoKit`].
+ */
+public func setCryptoBackend(backend: CryptoBackend)  {try! rustCall() {
+    uniffi_mls_rs_uniffi_fn_func_set_crypto_backend(
+        FfiConverterTypeCryptoBackend_lower(backend),$0
+    )
+}
+}
 
 private enum InitializationResult {
     case ok
@@ -3743,6 +4059,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mls_rs_uniffi_checksum_func_client_config_default() != 7912) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mls_rs_uniffi_checksum_func_current_crypto_backend() != 54855) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mls_rs_uniffi_checksum_func_set_crypto_backend() != 13178) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mls_rs_uniffi_checksum_method_client_create_group() != 35910) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3758,10 +4080,31 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mls_rs_uniffi_checksum_method_client_signing_identity() != 58410) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mls_rs_uniffi_checksum_method_commitbuilder_add_member() != 52999) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mls_rs_uniffi_checksum_method_commitbuilder_add_members() != 40819) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mls_rs_uniffi_checksum_method_commitbuilder_build() != 28764) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mls_rs_uniffi_checksum_method_commitbuilder_remove_member() != 51736) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mls_rs_uniffi_checksum_method_commitbuilder_remove_members() != 42857) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mls_rs_uniffi_checksum_method_group_add_members() != 37576) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mls_rs_uniffi_checksum_method_group_clear_pending_commit() != 29621) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mls_rs_uniffi_checksum_method_group_commit() != 34920) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mls_rs_uniffi_checksum_method_group_commit_builder() != 42195) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mls_rs_uniffi_checksum_method_group_current_epoch() != 20566) {

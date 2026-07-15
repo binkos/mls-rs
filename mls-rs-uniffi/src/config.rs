@@ -7,8 +7,9 @@ use mls_rs::{
 };
 use mls_rs_core::key_package::KeyPackageData;
 use mls_rs_core::mls_rs_codec::{MlsDecode, MlsEncode};
-use mls_rs_crypto_cryptokit::CryptoKitProvider;
 use zeroize::Zeroizing;
+
+use crate::hybrid_crypto::HybridCryptoProvider;
 
 use self::group_state::{GroupStateStorage, GroupStateStorageAdapter};
 use self::key_package::{KeyPackageStorage, KeyPackageStorageAdapter};
@@ -103,7 +104,7 @@ impl mls_rs_core::key_package::KeyPackageStorage for ClientKeyPackageStorage {
 pub type UniFFIConfig = client_builder::WithIdentityProvider<
     basic::BasicIdentityProvider,
     client_builder::WithCryptoProvider<
-        CryptoKitProvider,
+        HybridCryptoProvider,
         WithGroupStateStorage<
             ClientGroupStorage,
             WithKeyPackageRepo<ClientKeyPackageStorage, client_builder::BaseConfig>,
