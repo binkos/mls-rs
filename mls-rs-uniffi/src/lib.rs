@@ -78,9 +78,30 @@ pub enum MlsRsError {
     },
     #[error("Storage error: {inner}")]
     StorageError { inner: String },
+    /// Secrets of an epoch older than the current one are gone: this client either never was a member
+    /// of that epoch or no longer retains it. Unlike [`MlsRsError::MlsError`], which `mls-rs` also
+    /// raises for an epoch *ahead* of the current one, this is permanent — such secrets arrive
+    /// neither in welcomes nor in commits.
+    #[error("Epoch {epoch} not found, current epoch is {current_epoch}")]
+    EpochNotFound { epoch: u64, current_epoch: u64 },
 }
 
 impl IntoAnyError for MlsRsError {}
+
+/// `mls-rs` reports a missing epoch the same way whether the epoch is behind or ahead of the current
+/// one, so only a comparison with the group epoch tells a permanently lost epoch from a group state
+/// that is merely out of date.
+fn mapped_epoch_error(error: MlsError, message_epoch: Option<u64>, current_epoch: u64) -> MlsRsError {
+    match (&error, message_epoch) {
+        (MlsError::EpochNotFound, Some(epoch)) if epoch < current_epoch => {
+            MlsRsError::EpochNotFound {
+                epoch,
+                current_epoch,
+            }
+        }
+        _ => MlsRsError::MlsError { inner: error },
+    }
+}
 
 /// A [`mls_rs::crypto::SignaturePublicKey`] wrapper.
 #[derive(Clone, Debug, uniffi::Record)]
@@ -1067,8 +1088,22 @@ impl Group {
         message: Arc<Message>,
     ) -> Result<ReceivedMessage, MlsRsError> {
         let message = arc_unwrap_or_clone(message);
+        let message_epoch = message.inner.epoch();
         let mut group = self.inner().await;
-        match group.process_incoming_message(message.inner).await? {
+        let received = group.process_incoming_message(message.inner).await;
+
+        let received = match received {
+            Ok(received) => received,
+            Err(error) => {
+                return Err(mapped_epoch_error(
+                    error,
+                    message_epoch,
+                    group.current_epoch(),
+                ))
+            }
+        };
+
+        match received {
             group::ReceivedMessage::ApplicationMessage(application_message) => {
                 let sender =
                     Arc::new(index_to_identity(&group, application_message.sender_index)?.into());

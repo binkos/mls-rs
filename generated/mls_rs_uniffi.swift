@@ -3330,13 +3330,9 @@ public func FfiConverterTypeCommitEffect_lower(_ value: CommitEffect) -> RustBuf
 /**
  * The crypto backend used by all clients created afterwards.
  *
- * [`CryptoBackend::CryptoKit`] requires iOS 17.0+ / macOS 14.0+
- * because of HPKE. On iOS 16 use [`CryptoBackend::RustCrypto`].
- *
- * The backends support slightly different cipher-suite sets (e.g.
- * P521_AES256 is CryptoKit-only). The app-facing [`crate::CipherSuite`]
- * enum only exposes `Curve25519Aes128`, which both backends support
- * and produce interoperable wire output for.
+ * CryptoKit's HPKE requires iOS 17.0+, so on iOS 16 every MLS group
+ * operation crashed with `EXC_BAD_ACCESS` on the missing HPKE symbols;
+ * use [`CryptoBackend::RustCrypto`] there instead.
  */
 
 public enum CryptoBackend: Equatable, Hashable {
@@ -3425,6 +3421,14 @@ public enum MlsRsError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     
     case StorageError(message: String)
     
+    /**
+     * Secrets of an epoch older than the current one are gone: this client either never was a member
+     * of that epoch or no longer retains it. Unlike [`MlsRsError::MlsError`], which `mls-rs` also
+     * raises for an epoch *ahead* of the current one, this is permanent — such secrets arrive
+     * neither in welcomes nor in commits.
+     */
+    case EpochNotFound(message: String)
+    
 
     
 
@@ -3474,6 +3478,10 @@ public struct FfiConverterTypeMlsRsError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
+        case 6: return .EpochNotFound(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
 
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -3495,6 +3503,8 @@ public struct FfiConverterTypeMlsRsError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(4))
         case .StorageError(_ /* message is ignored*/):
             writeInt(&buf, Int32(5))
+        case .EpochNotFound(_ /* message is ignored*/):
+            writeInt(&buf, Int32(6))
 
         
         }
