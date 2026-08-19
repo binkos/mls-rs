@@ -57,10 +57,7 @@ fn arc_unwrap_or_clone<T: Clone>(arc: Arc<T>) -> T {
 #[non_exhaustive]
 pub enum MlsRsError {
     #[error("A mls-rs error occurred: {inner}")]
-    MlsError {
-        #[from]
-        inner: mls_rs::error::MlsError,
-    },
+    MlsError { inner: mls_rs::error::MlsError },
     #[error("An unknown error occurred: {inner}")]
     AnyError {
         #[from]
@@ -78,12 +75,26 @@ pub enum MlsRsError {
     },
     #[error("Storage error: {inner}")]
     StorageError { inner: String },
+    /// Signature verification failed: the leaf node a message points at carries a different signature
+    /// key than the one that actually signed it. Permanent for that sender — the sender's own identity
+    /// no longer matches its leaf, and no commit sync on the receiver can repair it.
+    #[error("Invalid signature")]
+    InvalidSignature,
     /// Secrets of an epoch older than the current one are gone: this client either never was a member
     /// of that epoch or no longer retains it. Unlike [`MlsRsError::MlsError`], which `mls-rs` also
     /// raises for an epoch *ahead* of the current one, this is permanent — such secrets arrive
     /// neither in welcomes nor in commits.
     #[error("Epoch {epoch} not found, current epoch is {current_epoch}")]
     EpochNotFound { epoch: u64, current_epoch: u64 },
+}
+
+impl From<mls_rs::error::MlsError> for MlsRsError {
+    fn from(inner: mls_rs::error::MlsError) -> Self {
+        match inner {
+            mls_rs::error::MlsError::InvalidSignature => MlsRsError::InvalidSignature,
+            _ => MlsRsError::MlsError { inner },
+        }
+    }
 }
 
 impl IntoAnyError for MlsRsError {}
@@ -99,7 +110,7 @@ fn mapped_epoch_error(error: MlsError, message_epoch: Option<u64>, current_epoch
                 current_epoch,
             }
         }
-        _ => MlsRsError::MlsError { inner: error },
+        _ => error.into(),
     }
 }
 
